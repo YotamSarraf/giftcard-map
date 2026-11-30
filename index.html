@@ -52,6 +52,8 @@ input[type=range]{flex:1;accent-color:var(--accent)}
 .badge.b{background:var(--accent-soft);color:var(--accent)}
 .badge.c{background:var(--cibus-soft);color:var(--cibus)}
 .empty{padding:24px 16px;color:var(--muted)}
+.glink{color:var(--accent);text-decoration:none;font-weight:600;display:inline-block;padding:3px 0}
+.glink:hover{text-decoration:underline}
 #map{height:100%;width:100%}
 .status{font-size:12px;color:var(--muted)}
 .leaflet-popup-content{direction:rtl;text-align:right;font-family:inherit}
@@ -175,13 +177,27 @@ function popupHtml(x){
   if (x.a) parts.push(`<div>${esc(x.a)}</div>`);
   if (x.ap) parts.push(`<div class="lbl">⚠️ מיקום משוער (מרכז העיר) - הכתובת המדויקת לא אותרה</div>`);
   if (x.ph) parts.push(`<div><a href="tel:${esc(x.ph)}">${esc(x.ph)}</a></div>`);
-  const links = [];
+  const links = [gLink(x)];
   if (x.ll) links.push(`<a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${x.ll[0]},${x.ll[1]}">ניווט</a>`);
   if (x.w) links.push(`<a target="_blank" rel="noopener" href="${esc(x.w)}">אתר</a>`);
   if (links.length) parts.push(`<div>${links.join(" · ")}</div>`);
   if (state.loc && x.ll) parts.push(`<div class="lbl">${fmtKm(hav(state.loc, x.ll))} ממך</div>`);
   return parts.join("");
 }
+
+// Opens the place in Google Maps (app on phones), where its Google rating and reviews show.
+function googleUrl(x){
+  const hasStreet = x.a && /\d/.test(x.a) && !x.ap;
+  if (hasStreet || !x.ll || x.ap){
+    // name + street address: Google usually opens the exact place
+    const q = [x.n, x.ap ? "" : x.a].filter(Boolean).join(" ");
+    return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q);
+  }
+  // no street address: search the name around the place's own location, so the nearest branch comes first
+  const name = x.n.split(" - ")[0].trim() || x.n;
+  return "https://www.google.com/maps/search/" + encodeURIComponent(name) + "/@" + x.ll[0] + "," + x.ll[1] + ",18z";
+}
+const gLink = x => `<a class="glink" target="_blank" rel="noopener" href="${googleUrl(x)}">⭐ ביקורות בגוגל</a>`;
 
 function fmtKm(d){ return d < 1 ? Math.round(d*1000) + " מ'" : d.toFixed(1) + ' ק"מ'; }
 
@@ -264,7 +280,8 @@ function renderList(){
     el.innerHTML = head + visible.slice(0, 400).map(({x,d}) => `
       <div class="item" data-id="${esc(x.id)}">
         <div><div class="nm"><span class="badge ${x.s}">${x.s==="c"?"סיבוס":"ALL"}</span>${esc(x.n)}</div>
-        <div class="meta">${esc(x.a || "")}${x.sl ? " · " + esc(x.sl) : ""}</div></div>
+        <div class="meta">${esc(x.a || "")}${x.sl ? " · " + esc(x.sl) : ""}</div>
+        <div class="meta">${gLink(x)}</div></div>
         ${d!=null ? `<div class="dist">${x.ap ? "~" : ""}${fmtKm(d)}</div>` : ""}
       </div>`).join("");
   } else {
@@ -273,12 +290,13 @@ function renderList(){
       <div class="item"><div>
         <div class="nm"><span class="badge ${x.s}">${x.s==="c"?"סיבוס":"ALL"}</span>${esc(x.n)}</div>
         <div class="meta">${x.on ? "אונליין · " : ""}${x.nat ? "פריסה ארצית · " : ""}${esc((x.r||[]).filter(r=>r!=="מימוש אונליין"&&r!=="סניפים בפריסה ארצית").join(", "))}</div>
-        <div class="meta">${x.w ? `<a target="_blank" rel="noopener" href="${esc(x.w)}">אתר / סניפים</a>` : ""} ${x.ph ? `<a href="tel:${esc(x.ph)}">${esc(x.ph)}</a>` : ""}</div>
+        <div class="meta">${gLink(x)} ${x.w ? ` · <a target="_blank" rel="noopener" href="${esc(x.w)}">אתר / סניפים</a>` : ""} ${x.ph ? ` · <a href="tel:${esc(x.ph)}">${esc(x.ph)}</a>` : ""}</div>
       </div></div>`).join("");
   }
 }
 
 $("list").onclick = e => {
+  if (e.target.closest("a")) return;   // a link (Google reviews, website) opens on its own
   const it = e.target.closest(".item[data-id]"); if (!it) return;
   const m = markerById.get(it.dataset.id); if (!m) return;
   if (window.matchMedia("(max-width:760px)").matches) setMobile(true);
