@@ -92,10 +92,10 @@ details summary{cursor:pointer;color:var(--muted)}
         <input type="text" id="addr" placeholder="כתובת או עיר">
         <button id="goaddr">חפש</button>
       </div>
-      <div class="status" id="locstatus">אפשר גם ללחוץ על המפה כדי לקבוע מיקום</div>
+      <div class="status" id="locstatus">לחץ "המיקום שלי" או הקלד כתובת</div>
       <div class="row"><span class="lbl">רדיוס</span><input type="range" id="radius" min="0.5" max="30" step="0.5" value="2"><b id="radiusv">2 ק"מ</b></div>
-      <div id="filters">
       <div class="chips" id="srcchips"></div>
+      <div id="filters">
       <div class="chips" id="catchips"></div>
       <select id="subcat"></select>
       <input type="text" id="q" placeholder="חיפוש לפי שם…">
@@ -133,7 +133,7 @@ const store = {
 
 let cibus = store.get("cibusData", []);
 let state = {
-  src: new Set(["b","c"]),
+  src: new Set(),   // nothing selected on open; the user picks BUYME ALL and/or Cibus
   cat: store.get("cat", "מסעדות וקולינריה"),
   sub: "",
   q: "",
@@ -251,6 +251,10 @@ function render(){
 
 function renderList(){
   const el = $("list");
+  if (!state.src.size){
+    el.innerHTML = `<div class="empty">בחר <b>BUYME ALL</b> או <b>סיבוס</b> (או את שניהם) כדי לראות מקומות.</div>`;
+    return;
+  }
   if (state.tab === "near"){
     if (!visible.length){
       el.innerHTML = `<div class="empty">${state.loc ? "אין מקומות בטווח הזה. נסה להגדיל את הרדיוס או לשנות קטגוריה." : "קבע מיקום כדי לראות מה קרוב אליך."}</div>`;
@@ -295,10 +299,9 @@ $("locate").onclick = () => {
   $("locstatus").textContent = "מאתר…";
   navigator.geolocation.getCurrentPosition(
     p => setLoc([p.coords.latitude, p.coords.longitude], "המיקום הנוכחי שלך"),
-    err => $("locstatus").textContent = "לא הצלחתי לאתר (" + err.message + "). אפשר להקליד כתובת או ללחוץ על המפה.",
+    err => $("locstatus").textContent = "לא הצלחתי לאתר (" + err.message + "). אפשר להקליד כתובת.",
     {enableHighAccuracy:true, timeout:15000});
 };
-map.on("click", e => setLoc([e.latlng.lat, e.latlng.lng], "מיקום נבחר על המפה"));
 
 async function candidates(q){
   const out = [];
@@ -343,7 +346,7 @@ async function goAddr(){
   try {
     const ll = await geocode(q);
     if (!ll) { $("locstatus").textContent = "לא מצאתי את הכתובת"; return; }
-    setLoc(ll, $("locstatus").dataset.approx ? q + " (לא מצאתי את הרחוב, ממורכז לעיר. אפשר ללחוץ על המפה לדיוק)" : q);
+    setLoc(ll, $("locstatus").dataset.approx ? q + " (לא מצאתי את הרחוב, ממורכז לעיר)" : q);
   }
   catch(e){ $("locstatus").textContent = "שגיאה בחיפוש כתובת"; }
 }
