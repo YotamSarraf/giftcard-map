@@ -195,7 +195,22 @@ function popupHtml(x){
 }
 
 // Opens the place in Google Maps (app on phones), where its Google rating and reviews show.
+// On Android, google.com/maps links open a web page (and a "switch from Maps Go" screen) instead of the app.
+// geo: and google.navigation: links open the installed Maps app directly.
+const IS_ANDROID = /Android/i.test(navigator.userAgent);
+function navUrl(x){
+  return IS_ANDROID
+    ? `google.navigation:q=${x.ll[0]},${x.ll[1]}`
+    : `https://www.google.com/maps/dir/?api=1&destination=${x.ll[0]},${x.ll[1]}`;
+}
+const wazeUrl = x => `https://waze.com/ul?ll=${x.ll[0]},${x.ll[1]}&navigate=yes`;
 function googleUrl(x){
+  if (IS_ANDROID){
+    // search by name in the Maps app, centred on the place (or by name + address when there is no location)
+    const name = x.ll && !x.ap ? (x.n.split(" - ")[0].trim() || x.n) : [x.n, x.ap ? "" : x.a].filter(Boolean).join(" ");
+    const at = x.ll && !x.ap ? `${x.ll[0]},${x.ll[1]}` : "0,0";
+    return `geo:${at}?q=${encodeURIComponent(name + (x.ll && !x.ap && x.a ? " " + x.a : ""))}`;
+  }
   const hasStreet = x.a && /\d/.test(x.a) && !x.ap;
   if (hasStreet || !x.ll || x.ap){
     // name + street address: Google usually opens the exact place
@@ -208,7 +223,7 @@ function googleUrl(x){
 }
 const MODE_NAMES = {s:"ישיבה", p:"איסוף", d:"משלוח"};
 const modeText = x => (x.m || []).map(m => MODE_NAMES[m]).join(" / ");
-const gLink = x => `<a class="act" target="_blank" rel="noopener" href="${googleUrl(x)}">⭐ ביקורות בגוגל</a>`;
+const gLink = x => `<a class="act" ${IS_ANDROID ? "" : 'target="_blank" rel="noopener"'} href="${googleUrl(x)}">⭐ ביקורות בגוגל</a>`;
 
 // BUYME ALL: can it be used at a physical shop, online, or both?
 const isStore = x => x.s === "b" && (!!x.ll || x.nat || (x.r || []).some(r => r !== "מימוש אונליין"));
@@ -227,7 +242,10 @@ function usePills(x){
 }
 function actions(x){
   const a = [gLink(x)];
-  if (x.ll) a.push(`<a class="act" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${x.ll[0]},${x.ll[1]}">🧭 ניווט</a>`);
+  if (x.ll){
+    a.push(`<a class="act" ${IS_ANDROID ? "" : 'target="_blank" rel="noopener"'} href="${navUrl(x)}">🧭 ניווט</a>`);
+    a.push(`<a class="act" target="_blank" rel="noopener" href="${wazeUrl(x)}">🚗 Waze</a>`);
+  }
   if (x.w && /^https:\/\//.test(x.w)) a.push(`<a class="act" target="_blank" rel="noopener" href="${esc(x.w)}">🌐 ${x.ll ? "אתר" : "אתר / סניפים"}</a>`);
   if (x.ph) a.push(`<a class="act" href="tel:${esc(x.ph)}">📞 ${esc(x.ph)}</a>`);
   return a.join("");
