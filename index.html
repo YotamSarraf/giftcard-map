@@ -63,6 +63,8 @@ input[type=range]{flex:1;accent-color:var(--accent)}
 .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
 .act{font-size:12px;padding:3px 9px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);text-decoration:none;white-space:nowrap}
 .act:hover,.act:focus-visible{border-color:var(--accent);color:var(--accent)}
+.act.cibus{background:var(--cibus);border-color:var(--cibus);color:#fff;font-weight:600}
+.act.cibus:hover,.act.cibus:focus-visible{filter:brightness(1.08);color:#fff}
 .leaflet-popup-content .act{display:inline-block;margin:2px 0 0 4px}
 .tel{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;margin-inline-start:6px;border-radius:50%;background:var(--accent-soft);border:1px solid var(--accent);font-size:13px;text-decoration:none;vertical-align:middle}
 .tel:hover,.tel:focus-visible{background:var(--accent)}
@@ -281,8 +283,16 @@ function usePills(x){
   return p.join("");
 }
 const telIcon = x => x.ph ? `<a class="tel" href="tel:${esc(x.ph.replace(/-/g, ""))}" title="התקשר ${esc(x.ph)}" aria-label="התקשר ${esc(x.ph)}">📞</a>` : "";
+// Cibus's own page for the restaurant: shows if it is open right now, its hours and the menu to order from.
+// Opens the delivery page when the place delivers, otherwise pickup, otherwise sit-in.
+function cibusLink(x){
+  if (x.s !== "c" || x.on) return "";
+  const m = x.m || ["s"];
+  const [type, label] = m.includes("d") ? ["delivery", "🛵 להזמנה בסיבוס"] : m.includes("p") ? ["pickup", "🛍️ להזמנה בסיבוס"] : ["sitting", "🍽️ פתח בסיבוס"];
+  return `<a class="act cibus" target="_blank" rel="noopener" href="https://consumers.pluxee.co.il/restaurants/${type}/restaurant/${encodeURIComponent(x.id.slice(1))}">${label}</a>`;
+}
 function actions(x, withPhone = true){
-  const a = [gLink(x)];
+  const a = [cibusLink(x), gLink(x)].filter(Boolean);
   if (x.ll){
     a.push(`<a class="act" ${IS_ANDROID ? "" : 'target="_blank" rel="noopener"'} href="${navUrl(x)}">🧭 ניווט</a>`);
     a.push(`<a class="act" target="_blank" rel="noopener" href="${wazeUrl(x)}">🚗 Waze</a>`);
